@@ -133,6 +133,7 @@ func TestAcademicWeekNumberInEarlySeptember(t *testing.T) {
 		t.Errorf("the Sunday week before a Sunday 1 September must not be week 1, got %d", got)
 	}
 }
+
 // Mutation survivors (docs/mutation-testing.md): each test below pins a
 // boundary a flipped operator or off-by-one used to pass unnoticed.
 
