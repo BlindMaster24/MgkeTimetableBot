@@ -33,8 +33,40 @@ func TestParityWithTypeScriptSurface(t *testing.T) {
 		Buttons:   buttons,
 	}
 
-	diffs := parity.Compare(fixture, got, allow)
 	corpus := parity.GoTextCorpus([]string{".", "../formatter", "../notification", "../calendar"}, locale)
+
+	// A machine decision that no longer matches a real difference is stale:
+	// it would silently mask a future regression with the same value, and a
+	// typo in section/kind/value would silently allow nothing. Documentation
+	// kinds (differs, description_differs) are not checked here.
+	raw := parity.Compare(fixture, got, parity.Allowlist{})
+	raw = append(raw, parity.CompareTexts(fixture.Texts, corpus, parity.Allowlist{})...)
+	seen := map[parity.Decision]bool{}
+	for _, decision := range allow.Decisions {
+		if decision.Reason == "" {
+			t.Errorf("allowlist decision %+v has no reason", decision)
+		}
+		key := parity.Decision{Section: decision.Section, Kind: decision.Kind, Value: decision.Value}
+		if seen[key] {
+			t.Errorf("duplicate allowlist decision %+v", key)
+		}
+		seen[key] = true
+		if decision.Kind != parity.KindMissingInGo && decision.Kind != parity.KindExtraInGo {
+			continue
+		}
+		found := false
+		for _, diff := range raw {
+			if diff.Section == decision.Section && diff.Kind == decision.Kind && diff.Value == decision.Value {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("stale allowlist decision %s/%s: %q matches no current difference", decision.Section, decision.Kind, decision.Value)
+		}
+	}
+
+	diffs := parity.Compare(fixture, got, allow)
 	diffs = append(diffs, parity.CompareTexts(fixture.Texts, corpus, allow)...)
 	if len(diffs) == 0 {
 		return

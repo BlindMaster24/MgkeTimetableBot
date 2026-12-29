@@ -52,7 +52,7 @@ const (
 
 var (
 	templateExpr   = regexp.MustCompile(`\$\{[^}]*\}`)
-	formatVerbExpr = regexp.MustCompile(`%[a-zA-Z]`)
+	formatVerbExpr = regexp.MustCompile(`%(?:\[\d+\])?[#0\- +]*\d*(?:\.\d+)?[a-zA-Z%]`)
 	digitsExpr     = regexp.MustCompile(`\d+`)
 	spacesExpr     = regexp.MustCompile(`\s+`)
 	markerExpr     = regexp.MustCompile(`[\p{L}\p{N}\p{So}\p{Sk}]`)
@@ -84,6 +84,7 @@ func NormalizeButton(text string) string {
 		text = strings.TrimSuffix(text, suffix)
 	}
 	text = strings.TrimSuffix(strings.TrimSpace(text), ":")
+	text = strings.TrimPrefix(strings.TrimSpace(text), ":")
 	return strings.TrimSpace(spacesExpr.ReplaceAllString(text, " "))
 }
 

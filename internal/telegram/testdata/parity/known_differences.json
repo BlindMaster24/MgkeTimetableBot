@@ -487,18 +487,6 @@
       "reason": "the old sort() mapped numeric names to JSON numbers (a group '063' came back as 63), the Go API keeps every name a string so leading zeroes survive; only the ordering matches"
     },
     {
-      "section": "api",
-      "kind": "extra_in_go",
-      "value": "info_name_version_build",
-      "reason": "GET /api/info additionally carries name, version and the build block next to the old groups/teachers/team/lastSuccess envelope"
-    },
-    {
-      "section": "api",
-      "kind": "extra_in_go",
-      "value": "parser_health_cache_counters",
-      "reason": "GET /api/parser-health carries the old ok/lastSuccessUpdate/groups/teachers shape plus a cache section with hit/miss counters; metrics.student/teacher stay null like on the old bot without the v2 parser"
-    },
-    {
       "section": "buttons",
       "kind": "extra_in_go",
       "value": "🏫 Корпус",
@@ -509,12 +497,6 @@
       "kind": "extra_in_go",
       "value": "авто",
       "reason": "campus auto label now lives in ru.json, the parser splits the label on the colon"
-    },
-    {
-      "section": "texts",
-      "kind": "missing_in_go",
-      "value": "Введите номер подписки для проверки:",
-      "reason": "the prompt now lives in ru.json joined with the subscription list, so the source scan sees it only inside the locale value"
     },
     {
       "section": "commands",

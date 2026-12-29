@@ -40,7 +40,10 @@ func TestNormalizeButton(t *testing.T) {
 		"🧾 Лимит строк: 25":              "🧾 Лимит строк",
 		"🧾 Лимит строк: ${diffMaxLines}": "🧾 Лимит строк",
 		"📝 Стуктурированный (выбран)":    "📝 Стуктурированный",
-		"❌ %s → %s": "→",
+		"❌ %s → %s":        "→",
+		"Пар: %02d":        "Пар",
+		"Загрузка %.1f%%":  "Загрузка",
+		"%[1]s: %[2]d пар": "пар",
 	}
 	for input, want := range cases {
 		if got := NormalizeButton(input); got != want {
