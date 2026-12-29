@@ -10,6 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	// Embed the IANA database so a configured zone loads even where the
+	// system has no tzdata; without it Validate rejects every zone and the
+	// Location fallback below is unreachable.
+	_ "time/tzdata"
 
 	"gopkg.in/yaml.v3"
 )
@@ -279,14 +283,14 @@ func (c *Config) ResolvedTimezone() string {
 	return pathOr(strings.TrimSpace(c.Timezone), DefaultTimezone)
 }
 
-// Location loads the resolved zone, falling back to a fixed Minsk offset
-// when the system has no tzdata.
+// Location loads the resolved zone. An unloadable name (Validate rejects
+// it before the bot starts) falls back to the college zone under its own
+// name: a fixed +3 offset must never wear another zone's name.
 func (c *Config) Location() *time.Location {
-	name := c.ResolvedTimezone()
-	if loc, err := time.LoadLocation(name); err == nil {
+	if loc, err := time.LoadLocation(c.ResolvedTimezone()); err == nil {
 		return loc
 	}
-	return time.FixedZone(name, 3*60*60)
+	return time.FixedZone(DefaultTimezone, 3*60*60)
 }
 
 func (c *Config) ResolvedStampFormat() string {

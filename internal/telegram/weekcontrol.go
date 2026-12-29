@@ -63,32 +63,55 @@ func (b *Bot) weekControlKeyboardHeader(ctx context.Context, typeName, value str
 }
 
 func (b *Bot) weekIndexBounds(ctx context.Context) (int, int) {
+	minWeek, maxWeek := 0, 0
 	if b.archive != nil {
 		if bounds, err := b.archive.WeekIndexBounds(ctx); err == nil && bounds.Max > 0 {
-			return int(bounds.Min), int(bounds.Max)
+			minWeek, maxWeek = int(bounds.Min), int(bounds.Max)
 		}
 	}
-	current := utils.WeekIndexFromDate(b.nowTime()).Value()
-	return current - 1, current + 2
+	if maxWeek == 0 {
+		current := utils.WeekIndexFromDate(b.nowTime()).Value()
+		minWeek, maxWeek = current-1, current+2
+	}
+	// The week the bot itself offers must stay reachable even when the
+	// published table lags behind the archive (or runs ahead of it).
+	if relevant := b.relevantWeekIndex().Value(); relevant < minWeek {
+		minWeek = relevant
+	} else if relevant > maxWeek {
+		maxWeek = relevant
+	}
+	return minWeek, maxWeek
+}
+
+// weekIndexInBounds reports whether a callback-supplied week index is one
+// the bot could have offered; forged payloads must not render arbitrary
+// weeks (or overflow the day-index math).
+func (b *Bot) weekIndexInBounds(ctx context.Context, weekIndex int) bool {
+	minWeek, maxWeek := b.weekIndexBounds(ctx)
+	return weekIndex >= minWeek && weekIndex <= maxWeek
 }
 
 func (b *Bot) relevantWeekIndex() utils.WeekIndex {
 	date := b.nowTime()
-	weekIndex := utils.WeekIndexFromDate(date)
+	current := utils.WeekIndexFromDate(date).Value()
+	relevant := current
 	if date.Weekday() == time.Sunday {
-		weekIndex = utils.WeekIndexFromNumber(weekIndex.Value() + 1)
+		relevant++
 	}
-	relevant := weekIndex.Value()
 	// Fall back only when neither table reached the current week: a teacher
-	// table that lags a week behind must not drag every group back to it.
+	// table that lags a week behind must not drag every group back to it,
+	// and on Sunday a published current week must not pull the view back
+	// from the coming week just because that one is not published yet.
 	published := 0
-	if b.cache.Groups != nil && b.cache.Groups.LastWeekIndex > published {
-		published = b.cache.Groups.LastWeekIndex
+	if b.cache != nil {
+		if b.cache.Groups != nil && b.cache.Groups.LastWeekIndex > published {
+			published = b.cache.Groups.LastWeekIndex
+		}
+		if b.cache.Teachers != nil && b.cache.Teachers.LastWeekIndex > published {
+			published = b.cache.Teachers.LastWeekIndex
+		}
 	}
-	if b.cache.Teachers != nil && b.cache.Teachers.LastWeekIndex > published {
-		published = b.cache.Teachers.LastWeekIndex
-	}
-	if published > 0 && published < relevant {
+	if published > 0 && published < current {
 		relevant = published
 	}
 	return utils.WeekIndexFromNumber(relevant)
@@ -163,6 +186,9 @@ func (b *Bot) handleTimetableCb(ctx context.Context, u *Update, chat *Chat, type
 		}
 		return b.sendOrEdit(u, b.loc("group_not_exists"), nil)
 	}
+	if !b.weekIndexInBounds(ctx, p.WeekIndex) {
+		return b.sendOrEdit(u, b.loc("no_timetable"), nil)
+	}
 
 	days := b.weekDays(ctx, daysFromArchive, typeName, p.Value, week)
 	if p.HidePastDays && p.WeekIndex == b.relevantWeekIndex().Value() {
@@ -234,22 +260,15 @@ func (b *Bot) buildWeekLabel(days []map[string]any) string {
 	}
 
 	firstDay, _ := days[0]["day"].(string)
-	lastDay, _ := days[len(days)-1]["day"].(string)
 
-	t1, err1 := time.Parse("02.01.2006", firstDay)
-	t2, err2 := time.Parse("02.01.2006", lastDay)
-	if err1 != nil || err2 != nil {
+	t1, err := time.Parse("02.01.2006", firstDay)
+	if err != nil {
 		return ""
 	}
 
-	week := utils.WeekIndexFromDate(t1)
-	weekNum := week.AcademicWeekNumber()
-
-	return b.locData("week_label", map[string]interface{}{
-		"Week":  weekNum,
-		"Start": t1.Format("02.01.2006"),
-		"End":   t2.Format("02.01.2006"),
-	})
+	// The label names the whole Monday..Sunday week, not the span of the
+	// days that happen to be present (a partial or past-hidden week).
+	return b.buildWeekLabelFromWeek(utils.WeekIndexFromDate(t1))
 }
 
 func extractWeekTypeAndValue(data string) (string, string) {

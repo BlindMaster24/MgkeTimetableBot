@@ -102,7 +102,11 @@ func dayDate(day string) (time.Time, bool) {
 	return parsed, true
 }
 
-func mergeDays[T any](existing, incoming []T, dayOf func(T) string) []T {
+// mergeDays folds the blocks of one group/teacher into one day list. A
+// repeated date is overwritten by the later block, unless that block is
+// empty for the day: an empty repeat (a placeholder table) must not erase
+// lessons an earlier block published.
+func mergeDays[T any](existing, incoming []T, dayOf func(T) string, hasLessons func(T) bool) []T {
 	index := make(map[string]int, len(existing))
 	for i, day := range existing {
 		index[dayOf(day)] = i
@@ -110,7 +114,9 @@ func mergeDays[T any](existing, incoming []T, dayOf func(T) string) []T {
 
 	for _, day := range incoming {
 		if i, ok := index[dayOf(day)]; ok {
-			existing[i] = day
+			if hasLessons(day) || !hasLessons(existing[i]) {
+				existing[i] = day
+			}
 			continue
 		}
 		index[dayOf(day)] = len(existing)
@@ -130,12 +136,30 @@ func mergeDays[T any](existing, incoming []T, dayOf func(T) string) []T {
 }
 
 func mergeGroupDays(existing, incoming *model.Group) *model.Group {
-	existing.Days = mergeDays(existing.Days, incoming.Days, func(day model.GroupDay) string { return day.Day })
+	existing.Days = mergeDays(existing.Days, incoming.Days,
+		func(day model.GroupDay) string { return day.Day },
+		func(day model.GroupDay) bool {
+			for _, lesson := range day.Lessons {
+				if lesson != nil {
+					return true
+				}
+			}
+			return false
+		})
 	return existing
 }
 
 func mergeTeacherDays(existing, incoming *model.Teacher) *model.Teacher {
-	existing.Days = mergeDays(existing.Days, incoming.Days, func(day model.TeacherDay) string { return day.Day })
+	existing.Days = mergeDays(existing.Days, incoming.Days,
+		func(day model.TeacherDay) string { return day.Day },
+		func(day model.TeacherDay) bool {
+			for _, lesson := range day.Lessons {
+				if lesson != nil {
+					return true
+				}
+			}
+			return false
+		})
 	return existing
 }
 

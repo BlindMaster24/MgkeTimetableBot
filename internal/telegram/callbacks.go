@@ -71,6 +71,9 @@ func (b *Bot) handleImagePayload(ctx context.Context, u *Update, typePart, value
 		}
 		return b.loc("group_not_exists"), nil
 	}
+	if !b.weekIndexInBounds(ctx, weekIndex) {
+		return b.loc("no_timetable"), nil
+	}
 
 	days := b.weekDays(ctx, daysFromArchive, typeName, value, utils.WeekIndexFromNumber(weekIndex))
 	if len(days) == 0 {

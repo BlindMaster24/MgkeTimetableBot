@@ -236,3 +236,72 @@ func TestTeacherParserKeepsEveryPublishedWeek(t *testing.T) {
 		t.Fatalf("days are not merged in order: %v", teacher.Days)
 	}
 }
+
+const emptyRepeatGroupHTML = `<html><body>
+<div class="entry"><div class="content">
+<h2>Группа - 777</h2>
+<table border="1">
+<tr><th rowspan="2">№</th><th colspan="2">Понедельник, 21.09.2026</th></tr>
+<tr><th class="sub">Дисциплина</th><th class="sub">Ауд.</th></tr>
+<tr><th>1</th><td>Математика<br>(Лек)<br>Иванов А.А.</td><td class="sub">101</td></tr>
+</table>
+</div></div>
+<div class="entry"><div class="content">
+<h2>Группа - 777</h2>
+<table border="1">
+<tr><th rowspan="2">№</th><th colspan="2">Понедельник, 21.09.2026</th></tr>
+<tr><th class="sub">Дисциплина</th><th class="sub">Ауд.</th></tr>
+<tr><th>1</th><td>-</td><td class="sub">-</td></tr>
+</table>
+</div></div>
+</body></html>`
+
+const emptyRepeatTeacherHTML = `<html><body>
+<div class="entry"><div class="content">
+<h2>Преподаватель - Иванов Иван Иванович</h2>
+<table border="1">
+<tr><th rowspan="2">№</th><th colspan="2">Понедельник, 21.09.2026</th></tr>
+<tr><th class="sub">Дисциплина</th><th class="sub">Ауд.</th></tr>
+<tr><th>1</th><td>777-Математика<br>(Лек)</td><td class="sub">101</td></tr>
+</table>
+</div></div>
+<div class="entry"><div class="content">
+<h2>Преподаватель - Иванов Иван Иванович</h2>
+<table border="1">
+<tr><th rowspan="2">№</th><th colspan="2">Понедельник, 21.09.2026</th></tr>
+<tr><th class="sub">Дисциплина</th><th class="sub">Ауд.</th></tr>
+<tr><th>1</th><td>-</td><td class="sub">-</td></tr>
+</table>
+</div></div>
+</body></html>`
+
+func TestGroupParserEmptyRepeatedDayDoesNotEraseLessons(t *testing.T) {
+	groups := parseGroupsHTML(t, emptyRepeatGroupHTML)
+	group := groups["777"]
+	if group == nil || len(group.Days) != 1 {
+		t.Fatalf("expected one merged day, got %v", groups)
+	}
+	lesson, ok := group.Days[0].Lessons[0].(*model.GroupLessonExplain)
+	if !ok || lesson.Lesson != "Математика" {
+		t.Fatalf("an empty repeated block erased the lessons: %v", group.Days[0].Lessons)
+	}
+}
+
+func TestTeacherParserEmptyRepeatedDayDoesNotEraseLessons(t *testing.T) {
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(emptyRepeatTeacherHTML))
+	if err != nil {
+		t.Fatalf("parse document: %v", err)
+	}
+	teachers, report := NewTeacherParser(doc).Parse()
+	if failing := report.Failing(); len(failing) > 0 {
+		t.Fatalf("required probes failed: %v", report.Summary())
+	}
+	teacher := teachers["Иванов Иван Иванович"]
+	if teacher == nil || len(teacher.Days) != 1 {
+		t.Fatalf("expected one merged day, got %v", teachers)
+	}
+	if len(teacher.Days[0].Lessons) == 0 || teacher.Days[0].Lessons[0] == nil ||
+		teacher.Days[0].Lessons[0].Lesson != "Математика" {
+		t.Fatalf("an empty repeated block erased the lessons: %v", teacher.Days[0].Lessons)
+	}
+}

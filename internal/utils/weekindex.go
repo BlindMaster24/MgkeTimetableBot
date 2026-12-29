@@ -93,20 +93,29 @@ func (w WeekIndex) String() string {
 	return d1.Format("02.01") + "-" + d2.Format("02.01")
 }
 
+// academicYearStartDate is the Monday of academic week 1: the week holding
+// 1 September when it falls on a weekday, otherwise the Monday after it, so
+// lessons on 1-4 September are week 1 rather than the tail of the old year.
+// That Monday can sit in late August, so the year is picked by comparing
+// calendar days, not by the month alone.
 func academicYearStartDate(date time.Time) time.Time {
-	year := date.Year()
-	if date.Month() < 9 {
-		year--
+	start := academicYearStart(date.Year())
+	if dayNumber(date) < dayNumber(start) {
+		start = academicYearStart(date.Year() - 1)
 	}
-	start := time.Date(year, 9, 1, 0, 0, 0, 0, time.UTC)
-	day := start.Weekday()
-	if day == time.Monday {
-		return start
+	return start
+}
+
+func academicYearStart(year int) time.Time {
+	sep1 := time.Date(year, 9, 1, 0, 0, 0, 0, time.UTC)
+	switch day := sep1.Weekday(); day {
+	case time.Saturday:
+		return sep1.AddDate(0, 0, 2)
+	case time.Sunday:
+		return sep1.AddDate(0, 0, 1)
+	default:
+		return sep1.AddDate(0, 0, 1-int(day))
 	}
-	if day == time.Sunday {
-		return start.AddDate(0, 0, 1)
-	}
-	return start.AddDate(0, 0, 8-int(day))
 }
 
 func DayIndexFromDate(date time.Time) int {

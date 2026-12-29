@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/blindmaster24/MgkeTimetableBot/internal/formatter"
+	"github.com/blindmaster24/MgkeTimetableBot/internal/utils"
 )
 
 func (b *Bot) hints() []string {
@@ -131,7 +132,7 @@ func (b *Bot) nowTime() time.Time {
 	if b.now != nil {
 		return b.now()
 	}
-	return time.Now()
+	return utils.SiteNow()
 }
 
 func (b *Bot) nowInTime(includedDays []int, timeFrom, timeTo string) bool {

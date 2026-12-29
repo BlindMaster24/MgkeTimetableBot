@@ -84,8 +84,10 @@ func TestAcademicWeekNumberRoundTrips(t *testing.T) {
 	}
 }
 
-func TestAcademicWeekNumberStartsAtTheFirstSeptemberMonday(t *testing.T) {
-	start := WeekIndexFromDate(time.Date(2026, 9, 7, 0, 0, 0, 0, time.UTC))
+func TestAcademicWeekNumberStartsAtTheWeekHoldingSeptemberFirst(t *testing.T) {
+	// 1 September 2026 is a Tuesday, so week 1 starts on Monday 31.08 and
+	// the first September Monday already opens week 2.
+	start := WeekIndexFromDate(time.Date(2026, 8, 31, 0, 0, 0, 0, time.UTC))
 	if got := start.AcademicWeekNumber(); got != 1 {
 		t.Errorf("the first academic week = %d, want 1", got)
 	}
@@ -93,5 +95,41 @@ func TestAcademicWeekNumberStartsAtTheFirstSeptemberMonday(t *testing.T) {
 	second := WeekIndexFromNumber(start.Value() + 1)
 	if got := second.AcademicWeekNumber(); got != 2 {
 		t.Errorf("the second academic week = %d, want 2", got)
+	}
+}
+
+func TestAcademicWeekNumberInEarlySeptember(t *testing.T) {
+	cases := []struct {
+		name      string
+		day       time.Time
+		want      int
+		firstWeek time.Time
+	}{
+		// 1 September 2026 is a Tuesday: its week (from Monday 31.08) is
+		// week 1 and the following Monday already starts week 2.
+		{"september first on tuesday", time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), 1, time.Date(2026, 8, 31, 0, 0, 0, 0, time.UTC)},
+		{"monday after a tuesday start", time.Date(2026, 9, 7, 0, 0, 0, 0, time.UTC), 2, time.Date(2026, 8, 31, 0, 0, 0, 0, time.UTC)},
+		// 1 September 2023 is a Friday: week 1 starts on Monday 28.08.
+		{"september first on friday", time.Date(2023, 9, 1, 0, 0, 0, 0, time.UTC), 1, time.Date(2023, 8, 28, 0, 0, 0, 0, time.UTC)},
+		// 1 September 2024 is a Sunday: lessons start on Monday 02.09,
+		// which is week 1; the week containing 01.09 is still the old year.
+		{"monday after a sunday start", time.Date(2024, 9, 2, 0, 0, 0, 0, time.UTC), 1, time.Date(2024, 9, 2, 0, 0, 0, 0, time.UTC)},
+		// 1 September 2025 is a Monday.
+		{"september first on monday", time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC), 1, time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := WeekIndexFromDate(tc.day).AcademicWeekNumber(); got != tc.want {
+				t.Errorf("%s: academic week = %d, want %d", tc.day.Format("02.01.2006"), got, tc.want)
+			}
+			if got := WeekIndexFromAcademicNumber(1, tc.day); got != WeekIndexFromDate(tc.firstWeek) {
+				t.Errorf("%s: academic week 1 starts %s, want the week of %s",
+					tc.day.Format("02.01.2006"), got.FirstDayDate().Format("02.01.2006"), tc.firstWeek.Format("02.01.2006"))
+			}
+		})
+	}
+
+	if got := WeekIndexFromDate(time.Date(2024, 9, 1, 0, 0, 0, 0, time.UTC)).AcademicWeekNumber(); got == 1 {
+		t.Errorf("the Sunday week before a Sunday 1 September must not be week 1, got %d", got)
 	}
 }
