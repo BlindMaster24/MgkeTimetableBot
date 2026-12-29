@@ -3,7 +3,11 @@
 ## Project Structure & Module Organization
 - Entrypoint: `cmd/bot/main.go` — wires config, logger, i18n, cache, archive, API, Telegram bot, notification scheduler, parser loop.
 - `cmd/migrate-pg/` — one-off migration of chats from the legacy PostgreSQL schema; it joins `bot_chats_tg` because `bot_chats.id` is an internal counter and the Telegram id lives in `bot_chats_tg."peerId"`.
+- `cmd/livecheck/` — audit of a live cache dump (empty days, dates, lessons) against the parser reports; read-only, never writes the cache.
 - Internal packages (`internal/`):
+  - `app/` — process wiring (`app.Run`): config load, timezone pinning, parser loop, event draining into notifications and Google sync, signal handling and graceful shutdown; `cmd/bot/main.go` only parses flags and calls it.
+  - `apikey/` — API key store and per-key rate limiter for the HTTP API (`schema.go` holds its DDL).
+  - `build/` — build metadata (version, commit, date) injected by the release build, surfaced in `/api/health`, `/api/info` and `/debug`.
   - `config/` — YAML configuration plus reflection-based `MGKE_*` environment overrides.
   - `logger/` — zerolog with lumberjack rotation.
   - `i18n/` — go-i18n with embedded `locales/*.json` (Russian).
@@ -27,6 +31,7 @@
   - `backup/` — online SQLite snapshot (`VACUUM INTO`), strictly scoped backup-directory retention and the cron entry that runs both.
   - `sqlitedb/` — the single owner of SQLite connections (`Open`): pins the pool to one connection, pings the file with a startup deadline (a transient busy is tolerated, a file it cannot use is not), puts the configured `busy_timeout` on every connection it opens, and verifies the journal mode the database actually reports (a silent fallback from WAL is a startup error). `Options` also carries the DSN pragmas `synchronous` and `TxLock` (`_txlock=immediate`), and `Retry(ctx, fn)` repeats an idempotent write that hit `SQLITE_BUSY` with bounded exponential backoff and jitter, stopping on `ctx` cancellation and reporting each retry and a final failure through the caller's callbacks. `identity.go` stamps every file with `PRAGMA application_id` (a per-database magic) and `PRAGMA user_version` (the schema version) and refuses a file that already belongs to the other database or was written by a newer schema, so pointing `db_path` at `bot_chats.db` fails at startup instead of mixing two schemas.
   - `timetable/` — typed day/lesson domain (`Day`, `Lesson`, `Week`), the `дд.мм.гггг` date helpers and the raw-to-typed converters every consumer shares.
+  - `ratelimit/` — fixed-window rate limiter shared by the API and webhook paths.
   - `reminder/` — picks the running and the next lesson from a day plus the bell schedule, and computes the jittered reminder moment.
   - `rooms/` — canonical room keys (`Key`, idempotent normalisation) and the free-room set for a pair.
   - `schedulediff/` — day-to-day change detection: added, removed, moved, room/teacher/time changed.

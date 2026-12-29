@@ -142,6 +142,30 @@ The archive runs in WAL with `synchronous=NORMAL` and `_txlock=immediate`: its d
 
 Both databases carry a marker in the file header (`PRAGMA application_id` and `user_version`): the archive and the chat database know their own marker, so the bot refuses to open `bot_chats.db` as the archive (or the other way round) and never mixes two schemas in one file. Files written by earlier versions have no marker, are accepted by their table set and are marked on the first start.
 
+### Environment variables
+
+Every config field can be overridden by an environment variable — handy for Docker and CI, where secrets do not belong in a file.
+
+- the default name is the `MGKE_` prefix plus the field path joined with `_`: `MGKE_HTTP_PORT`, `MGKE_DB_PATH`, `MGKE_PARSER_ENABLED`, `MGKE_TELEGRAM_TOKEN`, `MGKE_GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`;
+- a few fields keep short historical aliases: `DB_PATH`, `LOG_LEVEL`, `HTTP_PORT`, `TG_TOKEN`, `ENCRYPT_KEY`. When both names are set, `MGKE_*` wins;
+- precedence: the `-config` flag, then environment variables, then the config file. The only exception is `CONFIG_PATH`, which merely selects the file when the flag is absent;
+- `MGKE_*` overrides any YAML value, and an empty string counts as an explicit value (`MGKE_ENCRYPT_KEY=`);
+- lists and fixed-size tables are comma-separated: `MGKE_TELEGRAM_ADMIN_IDS=1,2,3`, `MGKE_PARSER_ACTIVITY=8,20`;
+- booleans accept `true/false`, `1/0`, `yes/no`, `on/off`;
+- complex structures (for example the bell schedule tables in `timetable.weekdays`) stay in YAML; setting such a variable fails loudly instead of being ignored;
+- an invalid value (for example `MGKE_HTTP_PORT=abc`) also fails at startup and names the variable.
+
+```bash
+CONFIG_PATH=configs/config.yaml \
+MGKE_TELEGRAM_TOKEN=123:ABC \
+MGKE_HTTP_PORT=8080 \
+MGKE_PARSER_ENABLED=true \
+MGKE_TELEGRAM_ADMIN_IDS=1,2,3 \
+./bot
+```
+
+`config.EnvNames()` returns every supported variable name.
+
 ### Update delivery: long polling and webhook
 
 By default the bot fetches updates itself (long polling), so publishing the HTTP API port is enough and no inbound connections from Telegram are needed. If you prefer Telegram to push updates with a POST request to your own HTTPS address, enable the webhook:
@@ -171,33 +195,10 @@ telegram:
 - the request body is capped at 1 MB, an unknown path answers `404`, a non-POST request `405`, and a handler failure `500`, so Telegram retries the delivery;
 - at startup the bot logs the webhook address, the number of pending updates, the enabled update types and the last delivery error from `getWebhookInfo`;
 - when switching back to long polling the bot deletes the webhook first (`deleteWebhook`) — otherwise Telegram answers `409 Conflict` to `getUpdates`;
+- every key can be overridden by an environment variable, including comma-separated lists;
 - ready-to-run examples with an automatic certificate live in the repository: `docker-compose.webhook.yml` with Caddy and `docker-compose.webhook-nginx.yml` with nginx and certbot (see “Docker deployment”).
 
 Separately from the webhook, `telegram.api_base_url` points the bot at another Bot API server (a local bot-api, a proxy or a stub): an empty value keeps the official `https://api.telegram.org`, and a configured address must be `http`/`https` with a host — otherwise the bot refuses to start with a clear error. The container smoke test in CI uses exactly that: it starts a stub Bot API (`scripts/tgstub`) and points both container runs — the long polling one and the webhook one — at it, so no CI step reaches `api.telegram.org`; it then checks the webhook registration, the `405`/`401`/`200` statuses on the live socket, the reply of the bot through `sendMessage` and then delivers a signed `callback_query` that must come back as an `answerCallbackQuery` plus an `editMessageText` of the message id the update carried.
-
-### Environment variables
-
-Every config field can be overridden by an environment variable — handy for Docker and CI, where secrets do not belong in a file.
-
-- the default name is the `MGKE_` prefix plus the field path joined with `_`: `MGKE_HTTP_PORT`, `MGKE_DB_PATH`, `MGKE_PARSER_ENABLED`, `MGKE_TELEGRAM_TOKEN`, `MGKE_GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`;
-- a few fields keep short historical aliases: `DB_PATH`, `LOG_LEVEL`, `HTTP_PORT`, `TG_TOKEN`, `ENCRYPT_KEY`. When both names are set, `MGKE_*` wins;
-- precedence: the `-config` flag, then environment variables, then the config file. The only exception is `CONFIG_PATH`, which merely selects the file when the flag is absent;
-- `MGKE_*` overrides any YAML value, and an empty string counts as an explicit value (`MGKE_ENCRYPT_KEY=`);
-- lists and fixed-size tables are comma-separated: `MGKE_TELEGRAM_ADMIN_IDS=1,2,3`, `MGKE_PARSER_ACTIVITY=8,20`;
-- booleans accept `true/false`, `1/0`, `yes/no`, `on/off`;
-- complex structures (for example the bell schedule tables in `timetable.weekdays`) stay in YAML; setting such a variable fails loudly instead of being ignored;
-- an invalid value (for example `MGKE_HTTP_PORT=abc`) also fails at startup and names the variable.
-
-```bash
-CONFIG_PATH=configs/config.yaml \
-MGKE_TELEGRAM_TOKEN=123:ABC \
-MGKE_HTTP_PORT=8080 \
-MGKE_PARSER_ENABLED=true \
-MGKE_TELEGRAM_ADMIN_IDS=1,2,3 \
-./bot
-```
-
-`config.EnvNames()` returns every supported variable name.
 
 ### Parser
 
