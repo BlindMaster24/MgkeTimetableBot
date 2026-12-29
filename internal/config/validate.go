@@ -22,6 +22,12 @@ func (c *Config) Validate() error {
 	if strings.TrimSpace(c.Telegram.Token) == "" {
 		errs = append(errs, errors.New("telegram.token is required"))
 	}
+	// The Google OAuth state is HMAC-signed with encrypt_key: an empty or
+	// short key makes the state forgeable, so anyone could link their Google
+	// account to another chat.
+	if strings.TrimSpace(c.Google.OAuth.ClientID) != "" && len(strings.TrimSpace(c.EncryptKey)) < 32 {
+		errs = append(errs, errors.New("encrypt_key must be at least 32 characters when google.oauth is configured"))
+	}
 	if strings.TrimSpace(c.ResolvedDBPath()) == "" {
 		errs = append(errs, errors.New("db_path must not be empty"))
 	}

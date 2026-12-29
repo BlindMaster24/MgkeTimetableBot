@@ -237,7 +237,17 @@ func (s *Server) HandleGoogleOAuth(path string, handler http.HandlerFunc) {
 }
 
 func (s *Server) Run() error {
-	return s.engine.Run(":" + strconv.Itoa(s.port))
+	// Explicit timeouts: gin's Run leaves them unset, so a slow client
+	// could hold connections open indefinitely.
+	server := &http.Server{
+		Addr:              ":" + strconv.Itoa(s.port),
+		Handler:           s.engine,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	return server.ListenAndServe()
 }
 
 func (s *Server) Handler() http.Handler {

@@ -22,6 +22,11 @@ const (
 
 	defaultGuardMinItems       = 10
 	defaultGuardMaxDropPercent = 80
+
+	// A hostile or broken college site must not exhaust memory: timetable
+	// pages are far below this cap.
+	maxPageBytes      = 16 << 20
+	maxErrorBodyBytes = 64 << 10
 )
 
 type Guard struct {
@@ -325,7 +330,7 @@ func FetchDocumentCtx(ctx context.Context, client *http.Client, rawURL string) (
 	}
 	defer resp.Body.Close()
 
-	doc, err := goquery.NewDocumentFromReader(resp.Body)
+	doc, err := goquery.NewDocumentFromReader(io.LimitReader(resp.Body, maxPageBytes))
 	if err != nil {
 		return nil, fmt.Errorf("parse html %s: %w", rawURL, err)
 	}
@@ -356,7 +361,7 @@ func fetchHTML(ctx context.Context, client *http.Client, url string) (*http.Resp
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 		resp.Body.Close()
 		return nil, fmt.Errorf("fetch %s: status %d, body: %s", url, resp.StatusCode, truncate(string(body), 200))
 	}
