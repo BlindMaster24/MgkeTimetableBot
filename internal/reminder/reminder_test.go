@@ -335,3 +335,12 @@ func TestLessonSpanRejectsBadInput(t *testing.T) {
 		t.Error("out of range slot matched, want none")
 	}
 }
+
+// Mutation survivor: index == len(lessons) is the exact boundary; a
+// "> len" mutant panics there while a far-out index (9) still rejects.
+func TestLessonSpanRejectsIndexEqualToLength(t *testing.T) {
+	day := dayFixture()
+	if _, _, ok := LessonSpan(day, len(day.Lessons), time.UTC, callsFixture()); ok {
+		t.Error("index == len(lessons) matched, want none")
+	}
+}

@@ -133,3 +133,47 @@ func TestAcademicWeekNumberInEarlySeptember(t *testing.T) {
 		t.Errorf("the Sunday week before a Sunday 1 September must not be week 1, got %d", got)
 	}
 }
+// Mutation survivors (docs/mutation-testing.md): each test below pins a
+// boundary a flipped operator or off-by-one used to pass unnoticed.
+
+func TestAcademicYearStartingOnSundayStartsNextMonday(t *testing.T) {
+	// 1 September 2024 was a Sunday, so academic week 1 starts Monday 2 Sep.
+	first := WeekIndexFromAcademicNumber(1, time.Date(2024, 9, 15, 0, 0, 0, 0, time.UTC))
+	if got := first.FirstDayDate(); got.Format("02.01.2006") != "02.09.2024" {
+		t.Errorf("first academic week starts %s, want 02.09.2024", got.Format("02.01.2006"))
+	}
+	if got := first.AcademicWeekNumber(); got != 1 {
+		t.Errorf("academic week number = %d, want 1", got)
+	}
+}
+
+func TestNextAdvancesExactlyOneWeek(t *testing.T) {
+	week := WeekIndexFromNumber(2958)
+	if got := week.Next().Value(); got != 2959 {
+		t.Errorf("Next() = %d, want 2959", got)
+	}
+	if got := week.Next().FirstDayDate().Sub(week.FirstDayDate()); got != 7*24*time.Hour {
+		t.Errorf("Next() starts %v later, want 168h", got)
+	}
+}
+
+func TestIsFutureWeekExcludesCurrentWeek(t *testing.T) {
+	for {
+		current := WeekIndexFromDate(SiteNow())
+		if current.IsFutureWeek() {
+			t.Error("the current week must not be a future week")
+		}
+		if !current.Next().IsFutureWeek() {
+			// The week may have rolled over between the two reads; retry
+			// once with a fresh current week instead of flaking.
+			if WeekIndexFromDate(SiteNow()).Value() != current.Value() {
+				continue
+			}
+			t.Error("next week must be a future week")
+		}
+		if WeekIndexFromNumber(current.Value() - 1).IsFutureWeek() {
+			t.Error("last week must not be a future week")
+		}
+		return
+	}
+}
