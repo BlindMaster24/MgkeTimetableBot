@@ -2,7 +2,7 @@
 
 [Русская версия](google-calendar.md)
 
-This document describes how to set up Google Calendar in the bot, how a user authorises, and how the reader/writer rights are managed. Go 1.27.4+ is required.
+This document describes how to set up Google Calendar in the bot, how a user authorises, and how the reader/writer rights are managed. Go 1.27.5+ is required.
 
 ## 1. Preparing Google Cloud
 
